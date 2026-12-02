@@ -140,83 +140,83 @@ class AutoClicker(threading.Thread):
             self._condition.notify_all()
 
 
-def run(self) -> None:
-    mouse_down = False
+    def run(self) -> None:
+        mouse_down = False
 
-    try:
-        # Import after QApplication has initialized.
-        import pyautogui
+        try:
+            # Import after QApplication has initialized.
+            import pyautogui
 
-        pyautogui.PAUSE = 0
-        pyautogui.FAILSAFE = True
+            pyautogui.PAUSE = 0
+            pyautogui.FAILSAFE = True
 
-        while True:
-            with self._condition:
-                if self._shutdown:
-                    break
-
-                running = self._running
-                mode = self._mode
-                interval_ms = self._interval_ms
-
-            # Pause whenever Clicker-Chan is the foreground application.
-            app_focused = running and is_clicker_foreground()
-
-            if not running or app_focused:
-                # Never leave the mouse button held while paused.
-                if mouse_down:
-                    pyautogui.mouseUp()
-                    mouse_down = False
-
+            while True:
                 with self._condition:
                     if self._shutdown:
                         break
 
-                    if not self._running:
-                        self._condition.wait()
-                    else:
-                        # Check foreground status again in 50 ms.
-                        self._condition.wait(timeout=0.05)
+                    running = self._running
+                    mode = self._mode
+                    interval_ms = self._interval_ms
 
-                continue
+                # Pause whenever Clicker-Chan is the foreground application.
+                app_focused = running and is_clicker_foreground()
 
-            if mode == "click":
-                if mouse_down:
-                    pyautogui.mouseUp()
-                    mouse_down = False
+                if not running or app_focused:
+                    # Never leave the mouse button held while paused.
+                    if mouse_down:
+                        pyautogui.mouseUp()
+                        mouse_down = False
 
-                # Double-check immediately before injecting a click.
-                if is_clicker_foreground():
+                    with self._condition:
+                        if self._shutdown:
+                            break
+
+                        if not self._running:
+                            self._condition.wait()
+                        else:
+                            # Check foreground status again in 50 ms.
+                            self._condition.wait(timeout=0.05)
+
                     continue
 
-                pyautogui.click()
+                if mode == "click":
+                    if mouse_down:
+                        pyautogui.mouseUp()
+                        mouse_down = False
 
-                with self._condition:
-                    if not self._shutdown and self._running and self._mode == "click":
-                        self._condition.wait(timeout=interval_ms / 1000)
-
-            elif mode == "hold":
-                if not mouse_down:
+                    # Double-check immediately before injecting a click.
                     if is_clicker_foreground():
                         continue
 
-                    pyautogui.mouseDown()
-                    mouse_down = True
+                    pyautogui.click()
 
-                with self._condition:
-                    if not self._shutdown and self._running and self._mode == "hold":
-                        self._condition.wait(timeout=0.05)
+                    with self._condition:
+                        if not self._shutdown and self._running and self._mode == "click":
+                            self._condition.wait(timeout=interval_ms / 1000)
 
-    except Exception as exc:
-        with self._condition:
-            self._running = False
-            self._shutdown = True
-            self._last_error = f"{type(exc).__name__}: {exc}"
-            self._condition.notify_all()
+                elif mode == "hold":
+                    if not mouse_down:
+                        if is_clicker_foreground():
+                            continue
 
-    finally:
-        if mouse_down:
-            try:
-                pyautogui.mouseUp()
-            except Exception:
-                pass
+                        pyautogui.mouseDown()
+                        mouse_down = True
+
+                    with self._condition:
+                        if not self._shutdown and self._running and self._mode == "hold":
+                            self._condition.wait(timeout=0.05)
+
+        except Exception as exc:
+            with self._condition:
+                self._running = False
+                self._shutdown = True
+                self._last_error = f"{type(exc).__name__}: {exc}"
+                self._condition.notify_all()
+
+        finally:
+            if mouse_down:
+                try:
+                    pyautogui.mouseUp()
+                except Exception:
+                    pass

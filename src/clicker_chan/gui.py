@@ -438,12 +438,22 @@ class MainWindow(QMainWindow):
 
         if last_error:
             self.status_description.setText(str(last_error))
+
+        elif running and paused:
+            self.status_description.setText(
+                "Switch to another application to resume."
+            )
+
         elif running and mode == "hold":
-            self.status_description.setText("Left mouse button is being held.")
+            self.status_description.setText(
+                "Left mouse button is being held."
+            )
+
         elif running:
             self.status_description.setText(
                 f"Repeated clicks with a {interval_ms} ms interval."
             )
+
         else:
             self.status_description.setText("Ready when you are.")
 
