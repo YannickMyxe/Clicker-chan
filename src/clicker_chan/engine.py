@@ -2,9 +2,49 @@
 
 from __future__ import annotations
 
+import ctypes
+import os
 import threading
+from ctypes import wintypes
 
-import pyautogui
+# ==============================
+# WINDOWS FOREGROUND DETECTION
+# ==============================
+
+if os.name == "nt":
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+    user32.GetForegroundWindow.restype = wintypes.HWND
+
+    user32.GetWindowThreadProcessId.argtypes = [
+        wintypes.HWND,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+else:
+    user32 = None
+
+
+def is_clicker_foreground() -> bool:
+    """Check whether any Clicker-Chan window is currently foreground."""
+
+    if user32 is None:
+        return False
+
+    hwnd = user32.GetForegroundWindow()
+
+    if not hwnd:
+        return False
+
+    foreground_pid = wintypes.DWORD()
+
+    user32.GetWindowThreadProcessId(
+        hwnd,
+        ctypes.byref(foreground_pid),
+    )
+
+    return foreground_pid.value == os.getpid()
 
 
 class AutoClicker(threading.Thread):
@@ -80,7 +120,8 @@ class AutoClicker(threading.Thread):
             self._condition.notify_all()
 
     def snapshot(self) -> dict[str, object]:
-        """Return a consistent, read-only snapshot for the UI."""
+        """Return a consistent state snapshot."""
+
         with self._condition:
             return {
                 "running": self._running,
@@ -88,6 +129,7 @@ class AutoClicker(threading.Thread):
                 "interval_ms": self._interval_ms,
                 "shutdown": self._shutdown,
                 "last_error": self._last_error,
+                "paused": (self._running and is_clicker_foreground()),
             }
 
     def stop(self) -> None:
@@ -97,80 +139,84 @@ class AutoClicker(threading.Thread):
             self._shutdown = True
             self._condition.notify_all()
 
-    def run(self) -> None:
-        mouse_down = False
 
-        # Keep PyAutoGUI configuration local to the worker's lifetime.
+def run(self) -> None:
+    mouse_down = False
+
+    try:
+        # Import after QApplication has initialized.
+        import pyautogui
+
         pyautogui.PAUSE = 0
         pyautogui.FAILSAFE = True
 
-        try:
-            while True:
+        while True:
+            with self._condition:
+                if self._shutdown:
+                    break
+
+                running = self._running
+                mode = self._mode
+                interval_ms = self._interval_ms
+
+            # Pause whenever Clicker-Chan is the foreground application.
+            app_focused = running and is_clicker_foreground()
+
+            if not running or app_focused:
+                # Never leave the mouse button held while paused.
+                if mouse_down:
+                    pyautogui.mouseUp()
+                    mouse_down = False
+
                 with self._condition:
                     if self._shutdown:
                         break
 
                     if not self._running:
-                        mode = None
-                        interval_ms = self._interval_ms
+                        self._condition.wait()
                     else:
-                        mode = self._mode
-                        interval_ms = self._interval_ms
+                        # Check foreground status again in 50 ms.
+                        self._condition.wait(timeout=0.05)
 
-                if mode is None:
-                    if mouse_down:
-                        pyautogui.mouseUp()
-                        mouse_down = False
+                continue
 
-                    with self._condition:
-                        if not self._shutdown and not self._running:
-                            self._condition.wait()
+            if mode == "click":
+                if mouse_down:
+                    pyautogui.mouseUp()
+                    mouse_down = False
+
+                # Double-check immediately before injecting a click.
+                if is_clicker_foreground():
                     continue
 
-                if mode == "click":
-                    if mouse_down:
-                        pyautogui.mouseUp()
-                        mouse_down = False
+                pyautogui.click()
 
-                    pyautogui.click()
+                with self._condition:
+                    if not self._shutdown and self._running and self._mode == "click":
+                        self._condition.wait(timeout=interval_ms / 1000)
 
-                    with self._condition:
-                        if (
-                            not self._shutdown
-                            and self._running
-                            and self._mode == "click"
-                            and self._interval_ms == interval_ms
-                        ):
-                            self._condition.wait(timeout=interval_ms / 1000)
+            elif mode == "hold":
+                if not mouse_down:
+                    if is_clicker_foreground():
+                        continue
 
-                else:  # hold mode
-                    if not mouse_down:
-                        pyautogui.mouseDown()
-                        mouse_down = True
+                    pyautogui.mouseDown()
+                    mouse_down = True
 
-                    with self._condition:
-                        if (
-                            not self._shutdown
-                            and self._running
-                            and self._mode == "hold"
-                        ):
-                            self._condition.wait(timeout=0.05)
+                with self._condition:
+                    if not self._shutdown and self._running and self._mode == "hold":
+                        self._condition.wait(timeout=0.05)
 
-        except Exception as exc:
-            # Fail safely: stop the engine and report the error to the UI.
-            with self._condition:
-                self._running = False
-                self._shutdown = True
-                self._last_error = f"{type(exc).__name__}: {exc}"
-                self._condition.notify_all()
+    except Exception as exc:
+        with self._condition:
+            self._running = False
+            self._shutdown = True
+            self._last_error = f"{type(exc).__name__}: {exc}"
+            self._condition.notify_all()
 
-        finally:
-            if mouse_down:
-                try:
-                    pyautogui.mouseUp()
-                except Exception as exc:
-                    with self._condition:
-                        if self._last_error is None:
-                            self._last_error = (
-                                f"Could not release the mouse button: {exc}"
-                            )
+    finally:
+        if mouse_down:
+            try:
+                pyautogui.mouseUp()
+            except Exception:
+                pass

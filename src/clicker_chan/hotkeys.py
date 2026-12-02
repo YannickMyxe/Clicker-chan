@@ -72,9 +72,7 @@ class GlobalHotkeys(QThread):
             # Creating the thread's message queue before RegisterHotKey is
             # important because these hotkeys post WM_HOTKEY to this thread.
             message = wintypes.MSG()
-            _user32.PeekMessageW(
-                ctypes.byref(message), None, 0, 0, PM_NOREMOVE
-            )
+            _user32.PeekMessageW(ctypes.byref(message), None, 0, 0, PM_NOREMOVE)
 
             for hotkey_id, virtual_key in registrations:
                 success = _user32.RegisterHotKey(

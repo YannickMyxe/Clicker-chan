@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .engine import AutoClicker
 from .hotkeys import GlobalHotkeys
 
 
@@ -163,6 +162,9 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(500, 600)
         self.resize(560, 800)
 
+        # Import only after QApplication has initialized.
+        from .engine import AutoClicker
+
         self.engine = AutoClicker(interval_ms=10, mode="click")
         self.hotkeys = GlobalHotkeys(self)
         self._shown_error: str | None = None
@@ -184,9 +186,7 @@ class MainWindow(QMainWindow):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         central = QWidget()
         central.setObjectName("centralWidget")
@@ -280,12 +280,8 @@ class MainWindow(QMainWindow):
         self.mode_group.addButton(self.hold_mode_button)
         self.click_mode_button.setChecked(True)
 
-        self.click_mode_button.clicked.connect(
-            lambda: self.engine.set_mode("click")
-        )
-        self.hold_mode_button.clicked.connect(
-            lambda: self.engine.set_mode("hold")
-        )
+        self.click_mode_button.clicked.connect(lambda: self.engine.set_mode("click"))
+        self.hold_mode_button.clicked.connect(lambda: self.engine.set_mode("hold"))
 
         mode_row.addWidget(self.click_mode_button)
         mode_row.addWidget(self.hold_mode_button)
@@ -407,19 +403,38 @@ class MainWindow(QMainWindow):
     def refresh_ui(self) -> None:
         state = self.engine.snapshot()
         running = bool(state["running"])
+        paused = bool(state["paused"])
         mode = str(state["mode"])
         interval_ms = int(state["interval_ms"])
         shutdown = bool(state["shutdown"])
         last_error = state["last_error"]
 
-        self.status_title.setText(
-            "RUNNING" if running else ("ENGINE ERROR" if last_error else "STOPPED")
-        )
-        self.status_dot.setStyleSheet(
-            "color: #4fd39a; font-size: 13pt;"
-            if running
-            else "color: #777f91; font-size: 13pt;"
-        )
+        if running and paused:
+            self.status_title.setText("PAUSED")
+            self.status_description.setText("Switch to another application to resume.")
+
+        elif running and mode == "hold":
+            self.status_title.setText("RUNNING")
+            self.status_description.setText("Left mouse button is being held.")
+
+        elif running:
+            self.status_title.setText("RUNNING")
+            self.status_description.setText(
+                f"Repeated clicks with a {interval_ms} ms interval."
+            )
+
+        else:
+            self.status_title.setText("STOPPED")
+            self.status_description.setText("Ready when you are.")
+
+        if paused:
+            dot_color = "#e5b85c"
+        elif running:
+            dot_color = "#4fd39a"
+        else:
+            dot_color = "#777f91"
+
+        self.status_dot.setStyleSheet(f"color: {dot_color}; font-size: 13pt;")
 
         if last_error:
             self.status_description.setText(str(last_error))
@@ -432,9 +447,7 @@ class MainWindow(QMainWindow):
         else:
             self.status_description.setText("Ready when you are.")
 
-        self.primary_button.setText(
-            "STOP CLICKER" if running else "START CLICKER"
-        )
+        self.primary_button.setText("STOP CLICKER" if running else "START CLICKER")
         self.primary_button.setProperty("active", running)
         self.primary_button.style().unpolish(self.primary_button)
         self.primary_button.style().polish(self.primary_button)

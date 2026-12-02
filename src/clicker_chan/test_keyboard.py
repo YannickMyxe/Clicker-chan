@@ -1,17 +1,19 @@
-
 import time
 from pynput import keyboard
 
+
 def start():
     print("Ctrl + O detected!")
+
 
 def stop():
     print("Ctrl + P detected!")
     listener.stop()
 
+
 hotkeys = {
-    '<ctrl>+o': start,
-    '<ctrl>+p': stop,
+    "<ctrl>+o": start,
+    "<ctrl>+p": stop,
 }
 
 listener = keyboard.GlobalHotKeys(hotkeys)
