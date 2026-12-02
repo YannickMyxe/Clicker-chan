@@ -1,0 +1,7 @@
+- [ ] Make a modern GUI
+- [ ] Make mode switching buffer until next pause instead of just telling its not possible
+- [ ] Check if an overlay is possible
+- [ ] Add a settings menu (to stop the overlay etc)
+- [ ] Look into image detection (look for kyber droids)
+- [ ] Add notification sounds
+- [ ]

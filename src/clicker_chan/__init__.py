@@ -1,0 +1,1 @@
+"""Clicker-Chan package."""
