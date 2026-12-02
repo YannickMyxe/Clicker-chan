@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -24,11 +25,19 @@ from .hotkeys import GlobalHotkeys
 
 
 APP_STYLESHEET = """
-QMainWindow, QWidget {
+QMainWindow {
     background: #10131d;
     color: #edf0f7;
-    font-family: "Segoe UI";
-    font-size: 10pt;
+}
+
+QWidget#centralWidget {
+    background: #10131d;
+    color: #edf0f7;
+}
+
+QLabel {
+    background: transparent;
+    color: #edf0f7;
 }
 QFrame#card {
     background: #191f2d;
@@ -151,8 +160,8 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("Clicker-Chan")
-        self.setMinimumSize(500, 650)
-        self.resize(540, 700)
+        self.setMinimumSize(500, 600)
+        self.resize(560, 800)
 
         self.engine = AutoClicker(interval_ms=10, mode="click")
         self.hotkeys = GlobalHotkeys(self)
@@ -172,8 +181,18 @@ class MainWindow(QMainWindow):
         self.refresh_ui()
 
     def _build_ui(self) -> None:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+
         central = QWidget()
-        self.setCentralWidget(central)
+        central.setObjectName("centralWidget")
+
+        scroll.setWidget(central)
+        self.setCentralWidget(scroll)
 
         root = QVBoxLayout(central)
         root.setContentsMargins(26, 22, 26, 22)
