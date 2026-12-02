@@ -10,11 +10,12 @@ requires-python = ">=3.13"
 dependencies = [
     "pyautogui>=0.9.54",
     "pynput>=1.8.2",
+    "pyside6>=6.12.1",
     "ruff>=0.17.6",
 ]
 
 [project.scripts]
-clicker-chan = "clicker_chan.cli:main"
+clicker-chan = "clicker_chan.gui:main"
 
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
