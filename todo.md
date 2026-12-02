@@ -4,4 +4,5 @@
 - [ ] Add a settings menu (to stop the overlay etc)
 - [ ] Look into image detection (look for kyber droids)
 - [ ] Add notification sounds
+- [ ] Add a shortcut to open the gui
 - [ ]
